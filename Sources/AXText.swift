@@ -56,7 +56,18 @@ enum AXText {
     static func isStillFocused(_ field: FocusedField) -> Bool {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == field.pid,
               let el = element(attr(AXUIElementCreateApplication(field.pid), kAXFocusedUIElementAttribute)) else { return false }
-        return CFEqual(el, field.element)
+        if CFEqual(el, field.element) { return true }
+        // Certaines apps Electron renvoient un nouvel objet à chaque lecture : on compare alors le rôle et le cadre.
+        return attr(el, kAXRoleAttribute) as? String == attr(field.element, kAXRoleAttribute) as? String
+            && frame(el) != nil && frame(el) == frame(field.element)
+    }
+
+    private static func frame(_ el: AXUIElement) -> CGRect? {
+        var pos = CGPoint.zero, size = CGSize.zero
+        guard let p = attr(el, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
+              let s = attr(el, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(),
+              AXValueGetValue(p as! AXValue, .cgPoint, &pos), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: pos, size: size)
     }
 
     static func describeFocus() -> String {

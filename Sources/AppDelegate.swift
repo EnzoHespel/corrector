@@ -208,7 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Champ sorti de l'écran (défilement) ? Coordonnées AX (origine en haut à gauche) → écran AppKit.
             let h = NSScreen.screens.first?.frame.height ?? 0
             let r = CGRect(x: a.minX, y: h - a.maxY, width: max(a.width, 1), height: max(a.height, 1))
-            visible = NSScreen.screens.contains { $0.visibleFrame.intersects(r) }
+            // `frame` et pas `visibleFrame` : un champ tout en bas de la fenêtre (Signal, WhatsApp…) peut
+            // passer sous la zone du Dock tout en restant bien visible.
+            visible = NSScreen.screens.contains { $0.frame.intersects(r) }
         }
         if visible {
             if !panel.isVisible { DiagLog.write("Bulle réaffichée : retour dans le champ") }
