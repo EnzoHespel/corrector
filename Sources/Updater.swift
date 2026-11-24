@@ -26,10 +26,18 @@ enum Updater {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // Shell de connexion : même PATH que dans le Terminal (git, swiftc, codesign…).
-        p.arguments = ["-lc", "{ git pull --ff-only && ./build.sh; } > \"$CORRECTEUR_LOG\" 2>&1"]
+        // Code 3 : rien de nouveau depuis la version installée, inutile de recompiler (~8 s) et de relancer.
+        p.arguments = ["-lc", """
+            {
+              git pull --ff-only || exit 1
+              if [ -n "$CORRECTEUR_COMMIT" ] && [ "$(git rev-parse HEAD)" = "$CORRECTEUR_COMMIT" ] && git diff --quiet HEAD; then exit 3; fi
+              ./build.sh
+            } > "$CORRECTEUR_LOG" 2>&1
+            """]
         p.currentDirectoryURL = URL(fileURLWithPath: dir)
         var env = ProcessInfo.processInfo.environment
         env["CORRECTEUR_LOG"] = logURL.path
+        env["CORRECTEUR_COMMIT"] = Bundle.main.object(forInfoDictionaryKey: "CorrecteurCommit") as? String ?? ""
         env["GIT_TERMINAL_PROMPT"] = "0"                 // jamais de question dans un terminal invisible
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"  // échoue au lieu d'attendre un mot de passe
         p.environment = env
@@ -38,7 +46,11 @@ enum Updater {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     isRunning = false
-                    if status == 0 {
+                    if status == 3 {
+                        DiagLog.write("Mise à jour : déjà à jour")
+                        showUpToDate()
+                        onFinish()
+                    } else if status == 0 {
                         DiagLog.write("Mise à jour : compilation OK, relance")
                         relaunch(built: dir + "/build/Correcteur.app")
                     } else {
@@ -77,6 +89,15 @@ enum Updater {
         p.environment = env
         try? p.run()
         NSApp.terminate(nil)
+    }
+
+    private static func showUpToDate() {
+        let alert = NSAlert()
+        alert.messageText = "Correcteur est déjà à jour"
+        alert.informativeText = "Aucune nouvelle version sur GitHub."
+        alert.addButton(withTitle: "OK")
+        NSApp.activate()
+        alert.runModal()
     }
 
     private static func showFailure() {

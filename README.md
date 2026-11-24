@@ -77,7 +77,7 @@ Il faut **Xcode 26** (App Store), ou au moins ses outils en ligne de commande po
 
 3. Passe à [Premier lancement](#premier-lancement).
 
-Pour mettre à jour plus tard : menu → **Mettre à jour (git pull + recompiler)**. L'app récupère la dernière version, la recompile, remplace l'app installée et se relance toute seule. L'autorisation Accessibilité est conservée.
+Pour mettre à jour plus tard : menu → **Mettre à jour (git pull + recompiler)**. L'app récupère la dernière version, la recompile, remplace l'app installée et se relance toute seule. Compter une dizaine de secondes : l'app continue de corriger pendant la compilation, puis s'arrête environ une seconde pour se relancer. S'il n'y a rien de nouveau sur GitHub, elle le dit tout de suite, sans recompiler. L'autorisation Accessibilité est conservée.
 
 À la main, ça revient à : `git pull`, `./build.sh`, puis relancer l'app (menu → Quitter, puis `open`).
 

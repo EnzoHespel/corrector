@@ -19,6 +19,10 @@ SIGN=(codesign --force --sign - -r='designated => identifier "com.local.correcte
 
 # Version locale : note le dossier du code, pour le menu « Mettre à jour (git pull + recompiler) ».
 /usr/libexec/PlistBuddy -c "Add :CorrecteurSourceDir string $(pwd)" "$APP/Contents/Info.plist"
+# … et la version du code compilée (sans modification locale), pour sauter la recompilation si rien n'a changé.
+if git diff --quiet HEAD 2>/dev/null; then
+    /usr/libexec/PlistBuddy -c "Add :CorrecteurCommit string $(git rev-parse HEAD)" "$APP/Contents/Info.plist"
+fi
 # Exigence de signature fixée sur l'identifiant : macOS garde l'autorisation Accessibilité d'une compilation à l'autre.
 "${SIGN[@]}" "$APP"
 echo "OK -> $(pwd)/$APP"
