@@ -172,12 +172,28 @@ enum AXText {
         }
 
         // 2) Web / Electron : on sélectionne la portion fautive et on colle la correction.
-        if setSelection(el, range), (attr(el, kAXSelectedTextAttribute) as? String) == oldPart {
+        // Les lignes vides décalent souvent les positions de l'accessibilité par rapport à la sélection
+        // (un paragraphe vide compte pour 0 ou 2 caractères au lieu de 1) : on essaie aussi les positions voisines.
+        let newlinesBefore = o[..<p].reduce(0) { $1 == 10 ? $0 + 1 : $0 }
+        var deltas = [0]
+        for k in 1...(newlinesBefore + 1) { deltas += [-k, k] }
+        let found = deltas.first { d in
+            let loc = p + d
+            guard loc >= 0 else { return false }
+            return setSelection(el, CFRange(location: loc, length: range.length))
+                && (attr(el, kAXSelectedTextAttribute) as? String) == oldPart
+        }
+        if let d = found {
+            if d != 0 { DiagLog.write("Remplacement : position décalée de \(d) (lignes vides)") }
             if newPart.isEmpty {
                 sendKey(51) // Effacer
             } else {
                 paste(newPart)
             }
+        } else if corrected.contains("\n\n") {
+            // Coller tout le texte ferait disparaître les lignes vides dans les éditeurs web : on abandonne.
+            DiagLog.write("Remplacement abandonné : passage introuvable et le texte contient des lignes vides")
+            return
         } else {
             // 3) Dernier recours : tout sélectionner puis coller le texte complet.
             guard let a = keyCode(for: "a") else { return }
