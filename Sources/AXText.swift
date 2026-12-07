@@ -62,7 +62,8 @@ enum AXText {
             && frame(el) != nil && frame(el) == frame(field.element)
     }
 
-    private static func frame(_ el: AXUIElement) -> CGRect? {
+    /// Cadre du champ (coordonnées écran AX, origine en haut à gauche).
+    static func frame(_ el: AXUIElement) -> CGRect? {
         var pos = CGPoint.zero, size = CGSize.zero
         guard let p = attr(el, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
               let s = attr(el, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(),

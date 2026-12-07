@@ -25,7 +25,7 @@ final class SuggestionPanel {
     var isVisible: Bool { panel?.isVisible ?? false }
 
     @discardableResult
-    func show(original: String, corrected: String, near anchor: CGRect?) -> CGRect {
+    func show(original: String, corrected: String, near anchor: CGRect?, field: CGRect? = nil) -> CGRect {
         hide()
         let view = SuggestionView(
             segments: WordDiff.segments(from: original, to: corrected),
@@ -48,7 +48,7 @@ final class SuggestionPanel {
         p.hasShadow = true
         p.hidesOnDeactivate = false
         p.contentView = host
-        p.setFrameOrigin(Self.origin(for: size, anchor: anchor))
+        p.setFrameOrigin(Self.origin(for: size, anchor: anchor, field: field))
         p.orderFrontRegardless()
         panel = p
         registerHotKeys()
@@ -74,10 +74,10 @@ final class SuggestionPanel {
     }
 
     /// Réaffiche la bulle au niveau du champ (retour dans le champ, ou champ déplacé : défilement, fenêtre…).
-    func reveal(near anchor: CGRect?) {
+    func reveal(near anchor: CGRect?, field: CGRect? = nil) {
         guard let panel else { return }
         if let anchor {
-            let origin = Self.origin(for: panel.frame.size, anchor: anchor)
+            let origin = Self.origin(for: panel.frame.size, anchor: anchor, field: field)
             if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
@@ -97,21 +97,32 @@ final class SuggestionPanel {
         HotKeys.shared.unregisterTemporary()
     }
 
-    /// `anchor` est en coordonnées AX (origine en haut à gauche de l'écran principal).
-    private static func origin(for size: CGSize, anchor: CGRect?) -> CGPoint {
+    /// `anchor` (le curseur texte) et `field` (le cadre du champ) sont en coordonnées AX
+    /// (origine en haut à gauche de l'écran principal).
+    private static func origin(for size: CGSize, anchor: CGRect?, field: CGRect? = nil) -> CGPoint {
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 900
+        func appKit(_ r: CGRect) -> CGRect {
+            CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)
+        }
         let a: CGRect
         if let anchor {
-            a = CGRect(x: anchor.minX, y: primaryHeight - anchor.maxY, width: anchor.width, height: anchor.height)
+            a = appKit(anchor)
         } else {
             let m = NSEvent.mouseLocation
             a = CGRect(x: m.x, y: m.y, width: 1, height: 1)
+        }
+        // Au-dessus, la bulle se cale sur le haut du champ pour ne pas cacher ses autres lignes,
+        // sauf si le champ est très haut (un éditeur entier) : elle resterait alors trop loin du texte.
+        var top = a.maxY
+        if anchor != nil, let field {
+            let f = appKit(field)
+            if f.height <= 240, f.minY <= a.midY, a.midY <= f.maxY { top = max(top, f.maxY) }
         }
         let screen = NSScreen.screens.first { $0.frame.intersects(a) } ?? NSScreen.main ?? NSScreen.screens[0]
         let vf = screen.visibleFrame
         var x = a.minX
         var y = a.minY - size.height - 8          // sous le texte
-        if y < vf.minY { y = a.maxY + 8 }         // sinon au-dessus
+        if y < vf.minY { y = top + 8 }            // sinon au-dessus (du champ)
         x = min(max(x, vf.minX + 8), vf.maxX - size.width - 8)
         y = min(max(y, vf.minY + 8), vf.maxY - size.height - 8)
         return CGPoint(x: x, y: y)

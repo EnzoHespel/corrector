@@ -178,7 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.acceptPending()
             } else {
                 let anchor = AXText.anchorRect(field.element)
-                let frame = self.panel.show(original: text, corrected: corrected, near: anchor)
+                let frame = self.panel.show(original: text, corrected: corrected, near: anchor,
+                                            field: AXText.frame(field.element))
                 DiagLog.write("Bulle affichée : ancre \(anchor.map { "\($0)" } ?? "aucune (souris)"), cadre \(frame)")
                 self.setStatus(.suggestion)
                 self.startFollowingField()
@@ -214,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if visible {
             if !panel.isVisible { DiagLog.write("Bulle réaffichée : retour dans le champ") }
-            panel.reveal(near: anchor) // sans ancre lisible, la bulle reste où elle était
+            panel.reveal(near: anchor, field: visible ? AXText.frame(p.field.element) : nil) // sans ancre lisible, la bulle reste où elle était
         } else if panel.isVisible {
             DiagLog.write("Bulle cachée : le champ n'a plus le focus ou n'est plus visible")
             panel.conceal()
